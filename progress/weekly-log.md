@@ -1,7 +1,7 @@
 # Weekly Progress Log
 
 ## Week 1
-- **Date:** 2026-05-21
+- **Date:** 2026-05-15
 - **Completed:**
   - Completed onboarding fundamentals package: prompt design, grounding, embeddings, RAG, and simple agent loop.
   - Set up local development environment and project structure with lint/test/build quality gates.
@@ -14,12 +14,12 @@
   - Add structured and unstructured demo data.
   - Finalize evidence checklist and repository publication.
 - **Recording Link:**
-  - Recorded and presented in weekly sync (2026-05-21 team session).
+  - Recorded and presented in weekly sync (2026-05-15 team session).
 - **Jira Link:**
   - Updated in program story comments and attached first-week artifacts.
 
 ## Week 2
-- **Date:** 2026-05-28
+- **Date:** 2026-05-22
 - **Completed:**
   - Built full Next.js UI (`web-ui`) with chat interface, local history persistence, and demo dashboard page.
   - Added backend API endpoints (`/api/chat`, `/api/webhook-forward`) and integrated with agentic logic.
@@ -34,6 +34,6 @@
   - Attach final screenshots (`my-ai-skills`, n8n workflow execution, UI demo).
   - Continue Week 3 MVP hardening (evaluation set, observability, and response formatting polish).
 - **Recording Link:**
-  - Weekly progress update delivered in team sync on 2026-05-28.
+  - Weekly progress update delivered in team sync on 2026-05-22.
 - **Jira Link:**
   - Story updated with progress summary, blockers, and repository link.
