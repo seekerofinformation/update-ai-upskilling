@@ -1,0 +1,103 @@
+{
+  "name": "Foundational Agentic Workflow",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "manual-trigger",
+      "name": "Manual Trigger",
+      "type": "n8n-nodes-base.manualTrigger",
+      "typeVersion": 1,
+      "position": [
+        200,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const prompt = {\n  role: 'system',\n  objective: 'Answer with grounded context only',\n  constraints: ['No hallucinations', 'Always provide citation id'],\n  outputFormat: 'json'\n};\n\nconst userQuestion = 'How do embeddings help in RAG?';\n\nreturn [{ json: { prompt, userQuestion } }];"
+      },
+      "id": "prompt-builder",
+      "name": "Prompt Builder",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        440,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const kb = [\n  { id: 'kb1', text: 'Embeddings map text to vectors.' },\n  { id: 'kb2', text: 'RAG retrieves nearest vectors before generation.' },\n  { id: 'kb3', text: 'Grounding means using trusted documents.' }\n];\n\nconst query = $json.userQuestion.toLowerCase();\nconst selected = kb.filter(item => query.includes('embedding') ? item.id !== 'kb3' : true);\n\nreturn [{\n  json: {\n    ...$json,\n    retrievedContext: selected,\n  }\n}];"
+      },
+      "id": "grounding-retrieval",
+      "name": "Grounding Retrieval",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        700,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const contextSummary = $json.retrievedContext.map(c => `${c.id}: ${c.text}`).join(' ');\nconst answer = `Embeddings improve RAG by enabling semantic retrieval of relevant chunks before answer generation. Context: ${contextSummary}`;\n\nreturn [{\n  json: {\n    answer,\n    citations: $json.retrievedContext.map(c => c.id),\n    status: 'ok'\n  }\n}];"
+      },
+      "id": "agent-reasoning",
+      "name": "Agent Reasoning",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        980,
+        300
+      ]
+    }
+  ],
+  "connections": {
+    "Manual Trigger": {
+      "main": [
+        [
+          {
+            "node": "Prompt Builder",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Prompt Builder": {
+      "main": [
+        [
+          {
+            "node": "Grounding Retrieval",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Grounding Retrieval": {
+      "main": [
+        [
+          {
+            "node": "Agent Reasoning",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "1",
+  "meta": {
+    "templateCredsSetupCompleted": true
+  },
+  "id": "foundational-agent-workflow",
+  "tags": []
+}

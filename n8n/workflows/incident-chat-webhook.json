@@ -1,0 +1,280 @@
+{
+  "name": "Incident Chat - Webhook Automation v3",
+  "nodes": [
+    {
+      "parameters": {
+        "httpMethod": "POST",
+        "path": "incident-chat",
+        "responseMode": "responseNode"
+      },
+      "id": "webhook-trigger",
+      "name": "Webhook Trigger",
+      "type": "n8n-nodes-base.webhook",
+      "typeVersion": 2,
+      "position": [180, 320]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const question = String($json.question ?? '').trim();\nconst answer = String($json.answer ?? '').trim();\nif (!question || !answer) {\n  throw new Error('Validation failed: question and answer are required');\n}\nif (question.length < 8) {\n  throw new Error('Validation failed: question is too short');\n}\nreturn {\n  json: {\n    question,\n    answer,\n    source: $json.source ?? 'web-ui',\n    sentAt: $json.sentAt ?? new Date().toISOString(),\n    messageCount: Number($json.messageCount ?? 0)\n  }\n};"
+      },
+      "id": "input-validation",
+      "name": "Input Validation",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [420, 320]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const staticData = $getWorkflowStaticData('global');\nconst fingerprint = `${$json.question}::${$json.answer}`;\nconst now = Date.now();\nconst dedupWindowMs = 5 * 60 * 1000;\nconst lastSeen = Number(staticData[fingerprint] ?? 0);\nconst isDuplicate = lastSeen > 0 && (now - lastSeen) < dedupWindowMs;\nstaticData[fingerprint] = now;\n\nconst eventTime = new Date($json.sentAt).getTime();\nconst slaSeconds = Number.isFinite(eventTime) ? Math.max(0, Math.floor((now - eventTime) / 1000)) : 0;\n\nreturn {\n  json: {\n    ...$json,\n    fingerprint,\n    isDuplicate,\n    dedupWindowSeconds: Math.floor(dedupWindowMs / 1000),\n    slaSeconds\n  }\n};"
+      },
+      "id": "dedup-and-sla",
+      "name": "Dedup + SLA Timer",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [660, 320]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.isDuplicate }}",
+              "operation": "isTrue"
+            }
+          ]
+        }
+      },
+      "id": "duplicate-if",
+      "name": "Duplicate IF",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [900, 320]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const payloadText = `${$json.question} ${$json.answer}`.toLowerCase();\nconst hasP1 = payloadText.includes('p1');\nconst hasCriticalWord = payloadText.includes('critical');\nconst hasAuthRisk = payloadText.includes('oauth') || payloadText.includes('token') || payloadText.includes('credential');\nconst hasDataRisk = payloadText.includes('database') || payloadText.includes('migration') || payloadText.includes('lock');\n\nlet riskScore = 25;\nif (hasP1) riskScore += 35;\nif (hasCriticalWord) riskScore += 20;\nif (hasAuthRisk) riskScore += 15;\nif (hasDataRisk) riskScore += 10;\n\nconst category = hasAuthRisk ? 'identity-security' : hasDataRisk ? 'data-platform' : 'operations';\nconst severity = riskScore >= 80 ? 'critical' : riskScore >= 60 ? 'high' : riskScore >= 40 ? 'medium' : 'low';\nconst isCritical = severity === 'critical' || severity === 'high';\nconst recommendedAction = severity === 'critical'\n  ? 'Page incident manager immediately and open emergency bridge.'\n  : severity === 'high'\n    ? 'Escalate to owning team and monitor every 15 minutes.'\n    : 'Route to triage queue and track in ops review.';\n\nreturn {\n  json: {\n    ...$json,\n    category,\n    riskScore,\n    severity,\n    isCritical,\n    recommendedAction,\n    summary: `Q: ${$json.question} | A: ${$json.answer}`\n  }\n};"
+      },
+      "id": "risk-scoring",
+      "name": "Risk Scoring",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [1140, 460]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{ $json.riskScore }}",
+              "operation": "largerEqual",
+              "value2": 80
+            }
+          ]
+        }
+      },
+      "id": "escalation-if",
+      "name": "Escalation IF (risk >= 80)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1380, 460]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "number": [
+            {
+              "value1": "={{ $json.riskScore }}",
+              "operation": "largerEqual",
+              "value2": 60
+            }
+          ]
+        }
+      },
+      "id": "critical-if",
+      "name": "Critical IF (risk >= 60)",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [1620, 560]
+    },
+    {
+      "parameters": {
+        "channel": "",
+        "text": "={{ `ESCALATION | severity=${$json.severity} | risk=${$json.riskScore} | category=${$json.category} | sla=${$json.slaSeconds}s | ${$json.summary} | action=${$json.recommendedAction}` }}"
+      },
+      "id": "slack-escalation",
+      "name": "Slack Escalation",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [1860, 380],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "slackApi": {
+          "id": "replace-with-your-credential-id",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "channel": "",
+        "text": "={{ `CRITICAL ALERT | severity=${$json.severity} | risk=${$json.riskScore} | category=${$json.category} | sla=${$json.slaSeconds}s | ${$json.summary}` }}"
+      },
+      "id": "slack-alert",
+      "name": "Slack Alert",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [1860, 530],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "slackApi": {
+          "id": "replace-with-your-credential-id",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "channel": "",
+        "text": "={{ `ADVISORY | severity=${$json.severity} | risk=${$json.riskScore} | category=${$json.category} | ${$json.summary}` }}"
+      },
+      "id": "slack-advisory",
+      "name": "Slack Advisory",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [1860, 650],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "slackApi": {
+          "id": "replace-with-your-credential-id",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "channel": "",
+        "text": "={{ `AUDIT LOG | source=${$json.source} | severity=${$json.severity} | risk=${$json.riskScore} | duplicate=${$json.isDuplicate} | sla=${$json.slaSeconds}s | fingerprint=${$json.fingerprint}` }}"
+      },
+      "id": "slack-log",
+      "name": "Slack Log",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [1860, 760],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000,
+      "credentials": {
+        "slackApi": {
+          "id": "replace-with-your-credential-id",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "url": "https://webhook.site/replace-with-your-audit-webhook",
+        "sendBody": true,
+        "specifyBody": "json",
+        "jsonBody": "={{ { source: $json.source, sentAt: $json.sentAt, question: $json.question, severity: $json.severity, riskScore: $json.riskScore, category: $json.category, slaSeconds: $json.slaSeconds, isDuplicate: $json.isDuplicate, fingerprint: $json.fingerprint } }}"
+      },
+      "id": "audit-webhook",
+      "name": "Audit Webhook",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [2100, 620],
+      "retryOnFail": true,
+      "maxTries": 3,
+      "waitBetweenTries": 2000
+    },
+    {
+      "parameters": {
+        "respondWith": "json",
+        "responseBody": "={\"status\":\"ok\",\"duplicate\":$json.isDuplicate,\"severity\":$json.severity,\"critical\":$json.isCritical,\"riskScore\":$json.riskScore,\"category\":$json.category,\"slaSeconds\":$json.slaSeconds,\"recommendedAction\":$json.recommendedAction}"
+      },
+      "id": "respond-webhook",
+      "name": "Respond to Webhook",
+      "type": "n8n-nodes-base.respondToWebhook",
+      "typeVersion": 1.4,
+      "position": [2340, 620]
+    }
+  ],
+  "connections": {
+    "Webhook Trigger": {
+      "main": [[{ "node": "Input Validation", "type": "main", "index": 0 }]]
+    },
+    "Input Validation": {
+      "main": [[{ "node": "Dedup + SLA Timer", "type": "main", "index": 0 }]]
+    },
+    "Dedup + SLA Timer": {
+      "main": [[{ "node": "Duplicate IF", "type": "main", "index": 0 }]]
+    },
+    "Duplicate IF": {
+      "main": [
+        [{ "node": "Respond to Webhook", "type": "main", "index": 0 }],
+        [{ "node": "Risk Scoring", "type": "main", "index": 0 }]
+      ]
+    },
+    "Risk Scoring": {
+      "main": [[{ "node": "Escalation IF (risk >= 80)", "type": "main", "index": 0 }]]
+    },
+    "Escalation IF (risk >= 80)": {
+      "main": [
+        [
+          { "node": "Slack Escalation", "type": "main", "index": 0 },
+          { "node": "Slack Log", "type": "main", "index": 0 }
+        ],
+        [{ "node": "Critical IF (risk >= 60)", "type": "main", "index": 0 }]
+      ]
+    },
+    "Critical IF (risk >= 60)": {
+      "main": [
+        [
+          { "node": "Slack Alert", "type": "main", "index": 0 },
+          { "node": "Slack Log", "type": "main", "index": 0 }
+        ],
+        [
+          { "node": "Slack Advisory", "type": "main", "index": 0 },
+          { "node": "Slack Log", "type": "main", "index": 0 }
+        ]
+      ]
+    },
+    "Slack Escalation": {
+      "main": [[{ "node": "Audit Webhook", "type": "main", "index": 0 }]]
+    },
+    "Slack Alert": {
+      "main": [[{ "node": "Audit Webhook", "type": "main", "index": 0 }]]
+    },
+    "Slack Advisory": {
+      "main": [[{ "node": "Audit Webhook", "type": "main", "index": 0 }]]
+    },
+    "Slack Log": {
+      "main": [[{ "node": "Audit Webhook", "type": "main", "index": 0 }]]
+    },
+    "Audit Webhook": {
+      "main": [[{ "node": "Respond to Webhook", "type": "main", "index": 0 }]]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "3",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "id": "incident-chat-webhook",
+  "tags": [
+    { "name": "week-2" },
+    { "name": "ui-integration" },
+    { "name": "v3-production-minded" }
+  ]
+}

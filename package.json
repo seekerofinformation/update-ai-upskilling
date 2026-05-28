@@ -1,0 +1,32 @@
+{
+  "name": "ai-upskilling",
+  "version": "1.0.0",
+  "description": "Level 3 AI onboarding project with foundational labs and specs",
+  "main": "dist/index.js",
+  "scripts": {
+    "dev": "tsx src/index.ts",
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint \"src/**/*.ts\" \"tests/**/*.ts\"",
+    "build": "tsc -p tsconfig.json",
+    "report:weekly": "node scripts/generate-weekly-report.js",
+    "ui:dev": "npm run build && npm run dev --prefix web-ui",
+    "ui:build": "npm run build && npm run build --prefix web-ui"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "zod": "^4.4.3"
+  },
+  "devDependencies": {
+    "@types/node": "^25.9.1",
+    "@typescript-eslint/eslint-plugin": "^8.60.0",
+    "@typescript-eslint/parser": "^8.60.0",
+    "eslint": "^10.4.0",
+    "tsx": "^4.22.3",
+    "typescript": "^6.0.3",
+    "vitest": "^4.1.7"
+  }
+}

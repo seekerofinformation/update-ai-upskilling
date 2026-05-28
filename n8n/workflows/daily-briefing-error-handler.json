@@ -1,0 +1,116 @@
+{
+  "name": "Daily Briefing - Error Handler",
+  "nodes": [
+    {
+      "parameters": {},
+      "id": "error-trigger",
+      "name": "Error Trigger",
+      "type": "n8n-nodes-base.errorTrigger",
+      "typeVersion": 1,
+      "position": [
+        220,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const execution = $json.execution ?? {};\nreturn {\n  json: {\n    timestamp: new Date().toISOString(),\n    workflow: execution.workflowData?.name ?? 'unknown',\n    lastNode: execution.lastNodeExecuted ?? 'unknown',\n    errorMessage: $json.error?.message ?? 'unknown error',\n    severity: 'high'\n  }\n};"
+      },
+      "id": "format-error",
+      "name": "Format Error",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        480,
+        300
+      ]
+    },
+    {
+      "parameters": {
+        "channel": "",
+        "text": "={{ `N8N ERROR in ${$json.workflow} at ${$json.lastNode}: ${$json.errorMessage}` }}"
+      },
+      "id": "slack-error-alert",
+      "name": "Slack Error Alert",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        740,
+        220
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "replace-with-your-credential-id",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "channel": "",
+        "text": "={{ `ERROR LOG | ${$json.timestamp} | workflow=${$json.workflow} | node=${$json.lastNode} | severity=${$json.severity} | ${$json.errorMessage}` }}"
+      },
+      "id": "log-error-to-slack",
+      "name": "Slack Error Log",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        740,
+        380
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "replace-with-your-credential-id",
+          "name": "Slack account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Error Trigger": {
+      "main": [
+        [
+          {
+            "node": "Format Error",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Format Error": {
+      "main": [
+        [
+          {
+            "node": "Slack Error Alert",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Slack Error Log",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "1",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "id": "daily-briefing-error-handler",
+  "tags": [
+    {
+      "name": "week-1"
+    },
+    {
+      "name": "reliability"
+    }
+  ]
+}

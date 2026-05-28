@@ -1,0 +1,189 @@
+{
+  "name": "Daily Briefing - Main",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 24
+            }
+          ]
+        }
+      },
+      "id": "schedule-trigger",
+      "name": "Schedule Trigger",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1,
+      "position": [
+        200,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "url": "https://api.open-meteo.com/v1/forecast?latitude=52.52&longitude=13.41&current=temperature_2m,wind_speed_10m",
+        "options": {}
+      },
+      "id": "fetch-weather",
+      "name": "Fetch Weather",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [
+        440,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "mode": "runOnceForEachItem",
+        "jsCode": "const now = new Date().toISOString();\nconst current = $json.current ?? {};\nconst temp = Number(current.temperature_2m ?? 0);\nconst wind = Number(current.wind_speed_10m ?? 0);\n\n// Demo toggle: set true/false to force IF branch.\n// Set to null to use real weather thresholds.\nconst forceCritical = null;\nconst evaluatedCritical = temp > 35 || wind > 60;\nconst isCritical = typeof forceCritical === 'boolean' ? forceCritical : evaluatedCritical;\n\nreturn {\n  json: {\n    timestamp: now,\n    city: 'Berlin',\n    temperatureC: temp,\n    windKmh: wind,\n    isCritical,\n    summary: `Daily briefing: temp=${temp}C, wind=${wind}km/h`,\n    source: 'open-meteo'\n  }\n};"
+      },
+      "id": "transform-briefing",
+      "name": "Transform Briefing",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        700,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "conditions": {
+          "boolean": [
+            {
+              "value1": "={{ $json.isCritical }}",
+              "operation": "isTrue"
+            }
+          ]
+        }
+      },
+      "id": "critical-if",
+      "name": "Critical IF",
+      "type": "n8n-nodes-base.if",
+      "typeVersion": 2,
+      "position": [
+        940,
+        280
+      ]
+    },
+    {
+      "parameters": {
+        "channel": "",
+        "text": "={{ `CRITICAL BRIEFING ALERT: ${$json.summary}` }}"
+      },
+      "id": "slack-alert",
+      "name": "Slack Alert",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1180,
+        180
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "replace-with-your-credential-id",
+          "name": "Slack account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "channel": "",
+        "text": "={{ `DAILY BRIEFING LOG | ${$json.timestamp} | ${$json.city} | temp=${$json.temperatureC}C | wind=${$json.windKmh}km/h | critical=${$json.isCritical} | ${$json.summary}` }}"
+      },
+      "id": "log-to-slack",
+      "name": "Slack Alert2",
+      "type": "n8n-nodes-base.slack",
+      "typeVersion": 2.2,
+      "position": [
+        1180,
+        380
+      ],
+      "credentials": {
+        "slackApi": {
+          "id": "replace-with-your-credential-id",
+          "name": "Slack account"
+        }
+      }
+    }
+  ],
+  "connections": {
+    "Schedule Trigger": {
+      "main": [
+        [
+          {
+            "node": "Fetch Weather",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Fetch Weather": {
+      "main": [
+        [
+          {
+            "node": "Transform Briefing",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Transform Briefing": {
+      "main": [
+        [
+          {
+            "node": "Critical IF",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Critical IF": {
+      "main": [
+        [
+          {
+            "node": "Slack Alert",
+            "type": "main",
+            "index": 0
+          },
+          {
+            "node": "Slack Alert2",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Slack Alert2",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1",
+    "errorWorkflow": "Daily Briefing - Error Handler"
+  },
+  "versionId": "1",
+  "meta": {
+    "templateCredsSetupCompleted": false
+  },
+  "id": "daily-briefing-main",
+  "tags": [
+    {
+      "name": "week-1"
+    },
+    {
+      "name": "upskill"
+    }
+  ]
+}
