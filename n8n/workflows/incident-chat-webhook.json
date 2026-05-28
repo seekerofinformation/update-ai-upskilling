@@ -114,7 +114,7 @@
       "waitBetweenTries": 2000,
       "credentials": {
         "slackApi": {
-          "id": "replace-with-your-credential-id",
+          "id": "configure-in-n8n-ui",
           "name": "Slack account"
         }
       }
@@ -134,7 +134,7 @@
       "waitBetweenTries": 2000,
       "credentials": {
         "slackApi": {
-          "id": "replace-with-your-credential-id",
+          "id": "configure-in-n8n-ui",
           "name": "Slack account"
         }
       }
@@ -154,7 +154,7 @@
       "waitBetweenTries": 2000,
       "credentials": {
         "slackApi": {
-          "id": "replace-with-your-credential-id",
+          "id": "configure-in-n8n-ui",
           "name": "Slack account"
         }
       }
@@ -174,14 +174,14 @@
       "waitBetweenTries": 2000,
       "credentials": {
         "slackApi": {
-          "id": "replace-with-your-credential-id",
+          "id": "configure-in-n8n-ui",
           "name": "Slack account"
         }
       }
     },
     {
       "parameters": {
-        "url": "https://webhook.site/replace-with-your-audit-webhook",
+        "url": "https://webhook.site/",
         "sendBody": true,
         "specifyBody": "json",
         "jsonBody": "={{ { source: $json.source, sentAt: $json.sentAt, question: $json.question, severity: $json.severity, riskScore: $json.riskScore, category: $json.category, slaSeconds: $json.slaSeconds, isDuplicate: $json.isDuplicate, fingerprint: $json.fingerprint } }}"

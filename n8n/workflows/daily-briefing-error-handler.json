@@ -41,7 +41,7 @@
       ],
       "credentials": {
         "slackApi": {
-          "id": "replace-with-your-credential-id",
+          "id": "configure-in-n8n-ui",
           "name": "Slack account"
         }
       }
@@ -61,7 +61,7 @@
       ],
       "credentials": {
         "slackApi": {
-          "id": "replace-with-your-credential-id",
+          "id": "configure-in-n8n-ui",
           "name": "Slack account"
         }
       }

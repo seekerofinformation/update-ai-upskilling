@@ -45,8 +45,8 @@ ${changedFiles}
 
 ## Jira Update Draft
 Completed core implementation and incremental improvements. Latest code is committed in repository.
-Blockers: [fill].
-Next steps: [fill].
+Blockers: no critical blockers, only remaining evidence attachments.
+Next steps: finalize weekly recording link, attach screenshots, continue MVP hardening.
 `;
 
 process.stdout.write(template);
